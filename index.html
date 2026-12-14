@@ -1515,6 +1515,14 @@
   .cat-card .cc-price{display:block;margin-top:6px;font-family:'Manrope',sans-serif;font-size:18px;font-weight:800;color:var(--green-700);}
   .cat-card .cc-price small{font-size:12px;font-weight:700;color:var(--ink-600);}
   .cat-card.has-promo{border-color:#f0c97a;background:#fffaf0;}
+  .cat-card.sel-mode{cursor:pointer;position:relative;padding-left:40px;user-select:none;}
+  .cat-card.sel-mode .cc-check{position:absolute;left:11px;top:12px;width:20px;height:20px;border-radius:6px;border:2px solid var(--green-700);background:#fff;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;font-weight:800;line-height:1;}
+  .cat-card.sel-mode.on .cc-check{background:var(--green-700);}
+  .cat-card.sel-mode.off{opacity:.5;background:#f1f1ee;}
+  .cat-selbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 0;padding:10px 12px;border-radius:12px;background:#eef6e6;border:1px solid #cfe3b8;font-size:13px;color:var(--ink-900);}
+  .cat-selbar b{margin-right:auto;}
+  .btn-backup.active{background:var(--green-700);color:#fff;border-color:var(--green-700);}
+  #btnCatalogoElegir.hidden,.cat-selbar.hidden{display:none;}
   .cat-empty{padding:40px 0;text-align:center;color:var(--ink-400);font-family:'Roboto',sans-serif;}
   .cat-foot{font-family:'Roboto',sans-serif;font-size:11.5px;color:var(--ink-400);margin-top:22px;}
   @media (max-width:720px){ .cat-grid{grid-template-columns:repeat(2,minmax(0,1fr));} .cat-hero h1{font-size:19px;} }
@@ -1692,6 +1700,7 @@
           <div class="cat-sub" id="catalogoSub"></div>
         </div>
         <div class="cat-actions">
+          <button type="button" class="btn-backup hidden" id="btnCatalogoElegir">☑️ Elegir productos</button>
           <button type="button" class="btn-backup" id="btnCatalogoShare">💬 Compartir lista</button>
           <button type="button" class="btn-backup" id="btnCatalogoPrint">🖨️ Imprimir / PDF</button>
         </div>
@@ -1702,6 +1711,12 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
         </div>
         <div class="cat-chips" id="catalogoChips"></div>
+        <div class="cat-selbar hidden" id="catalogoSelBar">
+          <b id="catalogoSelInfo"></b>
+          <button type="button" class="btn-backup" id="btnCatalogoSelAll">Poner todos</button>
+          <button type="button" class="btn-backup" id="btnCatalogoSelNone">Quitar todos</button>
+          <button type="button" class="btn-backup active" id="btnCatalogoSelDone">Listo</button>
+        </div>
       </div>
       <div class="cat-body" id="catalogoBody"></div>
     </div>
@@ -2411,6 +2426,8 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     // el Administrador no opera la caja registradora: no ve el botón ni necesita
     // desbloquear el total de ventas con contraseña, siempre lo ve directo.
     var isAdmin = user.type === 'admin';
+    document.getElementById('btnCatalogoElegir').classList.toggle('hidden', !isAdmin);
+    catalogoSelMode = false;
     cashBtnWrap.classList.toggle('hidden', isAdmin);
     toggleSalesVisibility.classList.toggle('hidden', isAdmin);
     if (isAdmin) salesVisible = true;
@@ -4563,8 +4580,16 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   // true = también salen los productos con 0 en stock (marcados "Sobre pedido")
   var CATALOGO_MOSTRAR_SIN_STOCK = true;
   function catalogoSinStock(p){ return !((+p.stock || 0) > 0) || (isKgProduct(p) && (+p.stock || 0) < 0.25); }
-  function catalogoAvailable(){
+  // productos que entran al catálogo (con precio). Cada producto puede quitarse a mano con
+  // "☑️ Elegir productos" (Administrador): se guarda como p.catalogHidden = true y también
+  // lo respeta la página de clientes (catalogo.html). Por defecto todos están seleccionados.
+  var catalogoSelMode = false;
+  function catalogoBase(){
     return CATALOG.filter(function(p){ return p && (+p.price || 0) > 0 && (CATALOGO_MOSTRAR_SIN_STOCK || !catalogoSinStock(p)); });
+  }
+  function catalogoAvailable(){
+    if (catalogoSelMode) return catalogoBase();
+    return catalogoBase().filter(function(p){ return !p.catalogHidden; });
   }
   // agrupa por categoría en el orden de Configuración; dentro de cada una, alfabético
   function catalogoGroups(list){
@@ -4586,7 +4611,11 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     var all = catalogoAvailable();
     if (catalogoCategory !== 'todos' && !all.some(function(p){ return p.category === catalogoCategory; })) catalogoCategory = 'todos';
     document.getElementById('catalogoTitle').textContent = 'CATÁLOGO ' + CATALOGO_NEGOCIO.toUpperCase();
-    document.getElementById('catalogoSub').textContent = all.length + ' productos · precios al ' + catalogoFechaHoy();
+    var nShown = catalogoBase().filter(function(p){ return !p.catalogHidden; }).length;
+    document.getElementById('catalogoSub').textContent = nShown + ' productos · precios al ' + catalogoFechaHoy();
+    document.getElementById('catalogoSelBar').classList.toggle('hidden', !catalogoSelMode);
+    document.getElementById('btnCatalogoElegir').classList.toggle('active', catalogoSelMode);
+    if (catalogoSelMode) document.getElementById('catalogoSelInfo').textContent = 'Toca un producto para ponerlo o quitarlo · ' + nShown + ' de ' + all.length + ' en el catálogo';
 
     var groupsAll = catalogoGroups(all);
     var chips = [{key:'todos', label:'Todos', n: all.length}].concat(groupsAll.map(function(g){ return {key:g.key, label:g.label, n:g.items.length}; }));
@@ -4608,7 +4637,9 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       return '<div class="cat-section"><h2>' + catalogoEsc(g.label) + ' <span class="cat-n">' + g.items.length + '</span></h2><div class="cat-grid">' +
         g.items.map(function(p){
           var promo = hasPromo(p);
-          return '<div class="cat-card' + (promo ? ' has-promo' : '') + '">' +
+          var sel = catalogoSelMode ? (' sel-mode ' + (p.catalogHidden ? 'off' : 'on')) : '';
+          return '<div class="cat-card' + (promo ? ' has-promo' : '') + sel + '" data-pid="' + catalogoEsc(p.id) + '">' +
+            (catalogoSelMode ? '<span class="cc-check">' + (p.catalogHidden ? '' : '✓') + '</span>' : '') +
             '<span class="cc-name">' + catalogoEsc(p.name) + '</span>' +
             '<span class="cc-price">' + catalogoPriceHtml(p) + '</span>' +
             (promo ? '<span class="promo-badge">Oferta ' + catalogoEsc(promoLabel(p)) + '</span>' : '') +
@@ -4665,6 +4696,35 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     });
     searchEl.addEventListener('input', function(){ catalogoSearchTerm = searchEl.value; renderCustomerCatalog(); });
     document.getElementById('btnCatalogoPrint').addEventListener('click', catalogoPrint);
+    function catalogoFiltered(){
+      var q = normalize(catalogoSearchTerm);
+      return catalogoBase().filter(function(p){ return q ? normalize(p.name).indexOf(q) !== -1 : (catalogoCategory === 'todos' || p.category === catalogoCategory); });
+    }
+    function catalogoSetHidden(list, hidden){
+      list.forEach(function(p){ if (hidden) p.catalogHidden = true; else delete p.catalogHidden; });
+      saveState(); renderCustomerCatalog();
+    }
+    document.getElementById('btnCatalogoElegir').addEventListener('click', function(){
+      catalogoSelMode = !catalogoSelMode; renderCustomerCatalog();
+    });
+    document.getElementById('btnCatalogoSelDone').addEventListener('click', function(){
+      catalogoSelMode = false; renderCustomerCatalog();
+    });
+    document.getElementById('btnCatalogoSelAll').addEventListener('click', function(){ catalogoSetHidden(catalogoFiltered(), false); });
+    document.getElementById('btnCatalogoSelNone').addEventListener('click', function(){
+      var list = catalogoFiltered();
+      if (!confirm('¿Quitar del catálogo los ' + list.length + ' productos que se ven ahora?')) return;
+      catalogoSetHidden(list, true);
+    });
+    document.getElementById('catalogoBody').addEventListener('click', function(e){
+      if (!catalogoSelMode) return;
+      var card = e.target.closest('.cat-card[data-pid]');
+      if (!card) return;
+      var id = card.getAttribute('data-pid');
+      var p = CATALOG.filter(function(x){ return String(x.id) === id; })[0];
+      if (!p) return;
+      catalogoSetHidden([p], !p.catalogHidden);
+    });
     document.getElementById('btnCatalogoShare').addEventListener('click', function(){
       var text = catalogoShareText();
       if (navigator.share){
