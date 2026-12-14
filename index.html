@@ -4560,8 +4560,11 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   var catalogoSearchTerm = '';
   function catalogoEsc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
   function catalogoMoney(n){ return '$' + (+n || 0).toFixed(2).replace(/\.00$/, ''); }
+  // true = también salen los productos con 0 en stock (marcados "Sobre pedido")
+  var CATALOGO_MOSTRAR_SIN_STOCK = true;
+  function catalogoSinStock(p){ return !((+p.stock || 0) > 0) || (isKgProduct(p) && (+p.stock || 0) < 0.25); }
   function catalogoAvailable(){
-    return CATALOG.filter(function(p){ return p && (+p.stock || 0) > 0 && (+p.price || 0) > 0 && !(isKgProduct(p) && (+p.stock || 0) < 0.25); });
+    return CATALOG.filter(function(p){ return p && (+p.price || 0) > 0 && (CATALOGO_MOSTRAR_SIN_STOCK || !catalogoSinStock(p)); });
   }
   // agrupa por categoría en el orden de Configuración; dentro de cada una, alfabético
   function catalogoGroups(list){
@@ -4583,7 +4586,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     var all = catalogoAvailable();
     if (catalogoCategory !== 'todos' && !all.some(function(p){ return p.category === catalogoCategory; })) catalogoCategory = 'todos';
     document.getElementById('catalogoTitle').textContent = 'CATÁLOGO ' + CATALOGO_NEGOCIO.toUpperCase();
-    document.getElementById('catalogoSub').textContent = all.length + ' productos disponibles · precios al ' + catalogoFechaHoy();
+    document.getElementById('catalogoSub').textContent = all.length + ' productos · precios al ' + catalogoFechaHoy();
 
     var groupsAll = catalogoGroups(all);
     var chips = [{key:'todos', label:'Todos', n: all.length}].concat(groupsAll.map(function(g){ return {key:g.key, label:g.label, n:g.items.length}; }));
@@ -4598,7 +4601,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     });
     var body = document.getElementById('catalogoBody');
     if (!list.length){
-      body.innerHTML = '<div class="cat-empty">' + (q ? 'No hay productos disponibles con "' + catalogoEsc(catalogoSearchTerm) + '".' : 'No hay productos con existencias en este momento.') + '</div>';
+      body.innerHTML = '<div class="cat-empty">' + (q ? 'No hay productos disponibles con "' + catalogoEsc(catalogoSearchTerm) + '".' : 'No hay productos en el catálogo.') + '</div>';
       return;
     }
     body.innerHTML = catalogoGroups(list).map(function(g){
@@ -4609,6 +4612,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
             '<span class="cc-name">' + catalogoEsc(p.name) + '</span>' +
             '<span class="cc-price">' + catalogoPriceHtml(p) + '</span>' +
             (promo ? '<span class="promo-badge">Oferta ' + catalogoEsc(promoLabel(p)) + '</span>' : '') +
+            (catalogoSinStock(p) ? '<span class="promo-badge" style="background:#E3ECF7;color:#1F4E8C;">Sobre pedido</span>' : '') +
           '</div>';
         }).join('') + '</div></div>';
     }).join('') + '<div class="cat-foot">Precios sujetos a cambio y a disponibilidad.</div>';
@@ -4622,7 +4626,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     catalogoGroups(list).forEach(function(g){
       lines.push('*' + g.label + '*');
       g.items.forEach(function(p){
-        lines.push('• ' + p.name + ' — ' + catalogoMoney(p.price) + (isKgProduct(p) ? '/kg' : '') + (hasPromo(p) ? ' (oferta ' + promoLabel(p) + ')' : ''));
+        lines.push('• ' + p.name + ' — ' + catalogoMoney(p.price) + (isKgProduct(p) ? '/kg' : '') + (hasPromo(p) ? ' (oferta ' + promoLabel(p) + ')' : '') + (catalogoSinStock(p) ? ' [sobre pedido]' : ''));
       });
       lines.push('');
     });
@@ -4641,7 +4645,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       '<h1>Catálogo ' + catalogoEsc(CATALOGO_NEGOCIO) + '</h1><div class="sub">Precios al ' + catalogoFechaHoy() + '</div><div class="cols">' +
       groups.map(function(g){
         return '<div class="sec"><h2>' + catalogoEsc(g.label.toUpperCase()) + '</h2>' + g.items.map(function(p){
-          return '<div class="row"><span>' + catalogoEsc(p.name) + (hasPromo(p) ? ' <span class="of">Oferta ' + catalogoEsc(promoLabel(p)) + '</span>' : '') + '</span><b>' + catalogoMoney(p.price) + (isKgProduct(p) ? '/kg' : '') + '</b></div>';
+          return '<div class="row"><span>' + catalogoEsc(p.name) + (hasPromo(p) ? ' <span class="of">Oferta ' + catalogoEsc(promoLabel(p)) + '</span>' : '') + (catalogoSinStock(p) ? ' <span class="of" style="color:#1F4E8C;">Sobre pedido</span>' : '') + '</span><b>' + catalogoMoney(p.price) + (isKgProduct(p) ? '/kg' : '') + '</b></div>';
         }).join('') + '</div>';
       }).join('') + '</div><div class="foot">Precios sujetos a cambio y a disponibilidad.</div></body></html>';
     var w = window.open('', '_blank');
