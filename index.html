@@ -1,5 +1,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1f4e8c">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>LILO Punto de Venta</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=Roboto:wght@400;500;700&display=swap">
 <style>
@@ -1253,6 +1256,28 @@
     font-size:12.5px;color:var(--ink-400);
   }
   .history-detail-card{width:340px;}
+  .stock-day-card{width:420px;max-width:94vw;}
+  .activate-overlay{position:fixed;inset:0;z-index:9999;background:linear-gradient(160deg,#7cb24a,#4f7d2c);display:flex;align-items:center;justify-content:center;padding:20px;}
+  .activate-overlay.hidden{display:none;}
+  .activate-card{background:#fff;border-radius:20px;padding:26px 22px;width:360px;max-width:100%;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.25);}
+  .activate-card h2{margin:6px 0 8px;font-size:21px;}
+  .activate-card p{font-size:14px;color:#555;margin:0 0 14px;line-height:1.4;}
+  .activate-lock{font-size:38px;}
+  .activate-error{color:#c0392b;font-size:13px;margin-bottom:8px;}
+  .activate-error.hidden{display:none;}
+  .activate-msg{font-size:13px;color:#4f7d2c;min-height:18px;margin-bottom:8px;}
+  .activate-btn{width:100%;padding:13px;border:0;border-radius:12px;background:#5f9a34;color:#fff;font-size:16px;font-weight:700;}
+  .activate-btn:disabled{opacity:.6;}
+  .sync-status.is-backup-old #syncLabel{color:#ffd6d0;font-weight:700;}
+  .stock-day-label{font-size:13px;font-weight:700;display:block;margin:4px 0;}
+  .stock-day-input{width:100%;box-sizing:border-box;padding:9px 10px;border:1px solid #cfd6e0;border-radius:10px;font-size:15px;margin-bottom:8px;}
+  .stock-day-note{font-size:12px;color:#6b7280;margin-bottom:6px;}
+  .stock-day-sales{font-size:13px;margin:6px 0 8px;}
+  .stock-day-card .stock-day-list{max-height:45vh;overflow-y:auto;}
+  .stock-day-row{display:grid;grid-template-columns:1fr auto auto;gap:10px;padding:7px 2px;border-bottom:1px solid #eef1f5;font-size:13px;align-items:center;}
+  .stock-day-row .sdr-qty{font-weight:700;text-align:right;white-space:nowrap;}
+  .stock-day-row .sdr-qty.zero{color:#c0392b;}
+  .stock-day-row .sdr-val{color:#6b7280;text-align:right;white-space:nowrap;min-width:70px;}
   .history-detail-card .sales-log{padding:0;max-height:280px;}
 
   /* ---------- add-product modal ---------- */
@@ -1567,7 +1592,7 @@
         <span class="user-name" id="userBlockName">LILO</span>
         <span class="user-role" id="userBlockRole">Administrador</span>
       </button>
-      <span class="sync-status" id="syncStatus" title="Estado de la sincronización con los otros dispositivos">
+      <span class="sync-status" id="syncStatus" title="La app guarda todo solo en este aparato. Exporta respaldos seguido (se descarga uno solo al cerrar caja).">
         <span class="sync-dot" id="syncDot"></span>
         <span id="syncLabel">Conectando…</span>
       </span>
@@ -1674,6 +1699,7 @@
             <span class="itc-label">Costo total inventario</span>
             <span class="itc-amount" id="inventoryTotalCost">$0.00</span>
           </span>
+          <button type="button" class="btn-backup" id="btnStockByDay" title="Consulta cuánto había de cada producto en un día pasado">📅 Inventario por día</button>
           <button type="button" class="btn-backup" id="btnPurchaseOrderExcel" title="Descarga en Excel todos los productos con existencia en 0, listo para usar como orden de compra">🧾 Generar Excel</button>
           <button type="button" class="btn-backup" id="btnDownloadTemplate">⬇️ Plantilla Excel</button>
           <button type="button" class="btn-backup" id="btnImportExcel">⬆️ Subir Excel</button>
@@ -1764,6 +1790,38 @@
       </div>
     </div>
   </section>
+
+  <div class="activate-overlay hidden" id="activateOverlay">
+    <div class="activate-card">
+      <div class="activate-lock">🔒</div>
+      <h2>Activar este aparato</h2>
+      <p>La app ya no se conecta a internet: todo se guarda solo en el aparato que actives. Escribe el código de activación.</p>
+      <input type="text" id="fActivateCode" class="stock-day-input" placeholder="Código" autocomplete="off" autocapitalize="characters" />
+      <div class="activate-error hidden" id="activateError">Código incorrecto.</div>
+      <div class="activate-msg" id="activateMsg"></div>
+      <button type="button" class="activate-btn" id="btnActivate">Activar</button>
+    </div>
+  </div>
+
+  <div class="modal-overlay hidden" id="stockDayModal">
+    <div class="modal-card history-detail-card stock-day-card">
+      <h2>Inventario por día</h2>
+      <label class="stock-day-label" for="fStockDay">Día</label>
+      <input type="date" id="fStockDay" class="stock-day-input" />
+      <div class="stock-day-note" id="stockDayNote"></div>
+      <div class="pay-total-row">
+        <span class="pt-label">Costo del inventario</span>
+        <span class="pt-amount" id="stockDayTotal">$0.00</span>
+      </div>
+      <div class="stock-day-sales" id="stockDaySales"></div>
+      <input type="search" id="fStockDaySearch" class="stock-day-input" placeholder="Buscar producto" />
+      <div class="sales-log stock-day-list" id="stockDayList"></div>
+      <div class="modal-actions">
+        <button type="button" class="btn-backup" id="btnStockDayExcel">⬇️ Descargar Excel</button>
+        <button type="button" class="btn-cancel" id="btnCloseStockDay">Cerrar</button>
+      </div>
+    </div>
+  </div>
 
   <div class="modal-overlay hidden" id="auditDetailModal">
     <div class="modal-card history-detail-card">
@@ -2922,6 +2980,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     hideConfirmCloseCajaModal();
     renderCatalog(); // deshabilita el catálogo hasta volver a abrir la caja
     saveState();
+    if (CLOSED_MODE) setTimeout(exportBackup, 300); // sin nube: respaldo del día al cerrar caja
   });
 
   btnCancelOpenCaja.addEventListener('click', hideOpenCajaModal);
@@ -5353,6 +5412,9 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   // Guarda todo el estado del negocio para que el historial, los cortes de
   // caja, el inventario y las ventas no se pierdan al recargar la página.
   var STORAGE_KEY = 'lilo_pos_state_v1';
+  var STOCK_HISTORY = []; // existencias por día (solo lo que cambió respecto al día anterior)
+  var ownerSince = 0;     // cuándo se activó este aparato como el único que guarda los datos (0 = no activado)
+  var lastBackupAt = 0;   // última vez que se descargó un respaldo .json
   var stateUpdatedAt = Date.now(); // cuándo cambió por última vez el estado en ESTE dispositivo
   var applyingRemoteState = false; // evita reenviar a Supabase lo que acabamos de recibir de Supabase
 
@@ -5384,7 +5446,10 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       users: USERS,
       nextUserId: nextUserId,
       categories: CATEGORIES,
-      deleted: DELETED
+      deleted: DELETED,
+      stockHistory: STOCK_HISTORY,
+      ownerSince: ownerSince,
+      lastBackupAt: lastBackupAt
       // salesVisible NO se persiste a propósito: el total de ventas siempre debe
       // empezar oculto al abrir la app; mostrarlo es solo para el momento.
     };
@@ -5392,11 +5457,14 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
 
   function saveState(){
     if (!applyingRemoteState) stateUpdatedAt = Date.now();
+    try { recordStockSnapshot(); } catch (err) {}
+    var json = JSON.stringify(buildStateObject());
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(buildStateObject()));
+      localStorage.setItem(STORAGE_KEY, json);
     } catch (err) {
-      // almacenamiento no disponible (modo privado, cuota llena, etc.); seguimos solo en memoria
+      // localStorage lleno o no disponible: la copia buena queda en IndexedDB (abajo)
     }
+    idbSave(json);
     if (!applyingRemoteState) scheduleSyncPush();
   }
 
@@ -5407,6 +5475,9 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     var applied = false;
 
     if (typeof state.updatedAtMs === 'number') stateUpdatedAt = state.updatedAtMs;
+    if (Array.isArray(state.stockHistory)) STOCK_HISTORY = state.stockHistory;
+    if (typeof state.ownerSince === 'number') ownerSince = state.ownerSince;
+    if (typeof state.lastBackupAt === 'number') lastBackupAt = state.lastBackupAt;
 
     // El registro de borrados se combina primero (nunca se reduce, solo crece) para
     // poder usarlo enseguida y filtrar las listas de abajo — así un producto/proveedor/
@@ -5455,6 +5526,182 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     return applyState(state);
   }
 
+  // ================== guardado en IndexedDB ==================
+  // localStorage solo aguanta ~5 MB (y se comparte con LILOAPP en el mismo dominio);
+  // con meses de historial se llenaría. IndexedDB aguanta mucho más, así que la copia
+  // principal vive ahí; localStorage queda de respaldo mientras quepa.
+  var IDB_NAME = 'lilo_pos_db', IDB_STORE = 'kv', IDB_KEY = 'state';
+  var idbPromise = null;
+  function idbOpen(){
+    if (idbPromise) return idbPromise;
+    idbPromise = new Promise(function(resolve, reject){
+      if (!window.indexedDB){ reject(new Error('sin IndexedDB')); return; }
+      var req = indexedDB.open(IDB_NAME, 1);
+      req.onupgradeneeded = function(){ req.result.createObjectStore(IDB_STORE); };
+      req.onsuccess = function(){ resolve(req.result); };
+      req.onerror = function(){ reject(req.error); };
+    });
+    idbPromise.catch(function(){});
+    return idbPromise;
+  }
+  var idbPendingJson = null, idbWriting = false;
+  function idbSave(json){
+    idbPendingJson = json;
+    if (idbWriting) return;
+    idbWriting = true;
+    (function writeNext(){
+      var data = idbPendingJson; idbPendingJson = null;
+      idbOpen().then(function(db){
+        return new Promise(function(resolve){
+          var tx = db.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).put(data, IDB_KEY);
+          tx.oncomplete = resolve; tx.onerror = resolve; tx.onabort = resolve;
+        });
+      }).catch(function(){}).then(function(){
+        if (idbPendingJson !== null) writeNext(); else idbWriting = false;
+      });
+    })();
+  }
+  function idbLoad(){
+    return idbOpen().then(function(db){
+      return new Promise(function(resolve){
+        var req = db.transaction(IDB_STORE, 'readonly').objectStore(IDB_STORE).get(IDB_KEY);
+        req.onsuccess = function(){ resolve(req.result || null); };
+        req.onerror = function(){ resolve(null); };
+      });
+    }).catch(function(){ return null; });
+  }
+
+  // ================== existencias por día ==================
+  // Cada día se guarda solo lo que cambió (existencia, costo, nombre, unidad, categoría)
+  // respecto a cómo terminó el día anterior; para ver un día se van aplicando en orden.
+  function roundQty(n){ return Math.round((parseFloat(n) || 0) * 1000) / 1000; }
+  function levelsUpTo(dateKey, exclusive){
+    var st = {};
+    var list = STOCK_HISTORY.slice().sort(function(a, b){ return a.date < b.date ? -1 : (a.date > b.date ? 1 : 0); });
+    for (var i = 0; i < list.length; i++){
+      var e = list[i];
+      if (exclusive ? e.date >= dateKey : e.date > dateKey) break;
+      ['s', 'c', 'n', 'u', 'k'].forEach(function(f){
+        var m = e[f]; if (!m) return;
+        Object.keys(m).forEach(function(id){
+          if (!st[id]) st[id] = {stock: 0, cost: 0, name: '', unit: 'pza', category: ''};
+          if (f === 's') st[id].stock = m[id];
+          else if (f === 'c') st[id].cost = m[id];
+          else if (f === 'n') st[id].name = m[id];
+          else if (f === 'u') st[id].unit = m[id];
+          else st[id].category = m[id];
+        });
+      });
+      (e.x || []).forEach(function(id){ delete st[id]; });
+    }
+    return st;
+  }
+  function recordStockSnapshot(){
+    var today = todayISO();
+    var prev = levelsUpTo(today, true);
+    var e = {date: today, s: {}, c: {}, n: {}, u: {}, k: {}, x: []};
+    var seen = {}, changed = false;
+    CATALOG.forEach(function(p){
+      var id = String(p.id); seen[id] = true;
+      var b = prev[id];
+      var stock = roundQty(p.stock), cost = Math.round((parseFloat(p.cost) || 0) * 100) / 100;
+      var unit = isKgProduct(p) ? 'kg' : 'pza';
+      if (!b || b.stock !== stock){ e.s[id] = stock; changed = true; }
+      if (!b || b.cost !== cost){ e.c[id] = cost; changed = true; }
+      if (!b || b.name !== p.name){ e.n[id] = p.name; changed = true; }
+      if (!b || b.unit !== unit){ e.u[id] = unit; changed = true; }
+      if (!b || b.category !== (p.category || '')){ e.k[id] = p.category || ''; changed = true; }
+    });
+    Object.keys(prev).forEach(function(id){ if (!seen[id]){ e.x.push(id); changed = true; } });
+    ['s', 'c', 'n', 'u', 'k'].forEach(function(f){ if (!Object.keys(e[f]).length) delete e[f]; });
+    if (!e.x.length) delete e.x;
+    var idx = -1;
+    for (var i = 0; i < STOCK_HISTORY.length; i++){ if (STOCK_HISTORY[i].date === today){ idx = i; break; } }
+    if (changed){ if (idx === -1) STOCK_HISTORY.push(e); else STOCK_HISTORY[idx] = e; }
+    else if (idx !== -1) STOCK_HISTORY.splice(idx, 1);
+  }
+  function stockHistoryStart(){
+    var first = null;
+    STOCK_HISTORY.forEach(function(e){ if (!first || e.date < first) first = e.date; });
+    return first;
+  }
+  function stockRowsForDate(dateKey){
+    var st = levelsUpTo(dateKey, false);
+    return Object.keys(st).map(function(id){
+      var r = st[id];
+      return {id: id, name: r.name, category: r.category, unit: r.unit, stock: r.stock, cost: r.cost, value: Math.round(r.stock * r.cost * 100) / 100};
+    }).sort(function(a, b){
+      var ca = categoryLabel(a.category) || '', cb = categoryLabel(b.category) || '';
+      if (ca !== cb) return ca < cb ? -1 : 1;
+      return a.name < b.name ? -1 : (a.name > b.name ? 1 : 0);
+    });
+  }
+  function salesOfDate(dateKey){
+    var sales = [];
+    HISTORY.forEach(function(h){ if (h.date === dateKey) sales = sales.concat(h.sales); });
+    salesLog.forEach(function(s){ if (dateKeyFromDate(s.time) === dateKey) sales.push(s); });
+    var seenIds = {}, total = 0, n = 0;
+    sales.forEach(function(s){ if (seenIds[s.id]) return; seenIds[s.id] = true; n++; total += (s.total || 0); });
+    return {count: n, total: total};
+  }
+
+  var stockDayModal = document.getElementById('stockDayModal');
+  var fStockDay = document.getElementById('fStockDay');
+  var fStockDaySearch = document.getElementById('fStockDaySearch');
+  function renderStockDay(){
+    var dateKey = fStockDay.value || todayISO();
+    var start = stockHistoryStart();
+    var note = document.getElementById('stockDayNote');
+    var rows = (start && dateKey >= start) ? stockRowsForDate(dateKey) : [];
+    if (!start) note.textContent = 'Todavía no hay días guardados.';
+    else if (dateKey < start) note.textContent = 'Los niveles se empezaron a guardar el ' + formatHistoryDate(start) + '.';
+    else note.textContent = (dateKey === todayISO() ? 'Existencias de ahorita.' : 'Existencias como quedaron al final de ese día.') + ' ' + rows.length + ' productos.';
+    var total = rows.reduce(function(sum, r){ return sum + Math.max(0, r.value); }, 0);
+    document.getElementById('stockDayTotal').textContent = '$' + total.toFixed(2);
+    var sd = salesOfDate(dateKey);
+    document.getElementById('stockDaySales').innerHTML = 'Ventas de ese día: <b>$' + sd.total.toFixed(2) + '</b> en ' + sd.count + (sd.count === 1 ? ' ticket' : ' tickets');
+    var term = normalize(fStockDaySearch.value || '');
+    var shown = term ? rows.filter(function(r){ return normalize(r.name).indexOf(term) !== -1; }) : rows;
+    document.getElementById('stockDayList').innerHTML = shown.map(function(r){
+      return '<div class="stock-day-row"><span>' + escapeAttr(r.name) + '</span>' +
+        '<span class="sdr-qty' + (r.stock <= 0 ? ' zero' : '') + '">' + qtyLabel(r.stock, r.unit) + '</span>' +
+        '<span class="sdr-val">$' + r.value.toFixed(2) + '</span></div>';
+    }).join('');
+  }
+  document.getElementById('btnStockByDay').addEventListener('click', function(){
+    fStockDay.max = todayISO();
+    var start = stockHistoryStart();
+    if (start) fStockDay.min = start;
+    if (!fStockDay.value) fStockDay.value = todayISO();
+    fStockDaySearch.value = '';
+    renderStockDay();
+    stockDayModal.classList.remove('hidden');
+  });
+  fStockDay.addEventListener('change', renderStockDay);
+  fStockDaySearch.addEventListener('input', renderStockDay);
+  document.getElementById('btnCloseStockDay').addEventListener('click', function(){ stockDayModal.classList.add('hidden'); });
+  stockDayModal.addEventListener('click', function(e){ if (e.target === stockDayModal) stockDayModal.classList.add('hidden'); });
+  document.getElementById('btnStockDayExcel').addEventListener('click', function(){
+    var dateKey = fStockDay.value || todayISO();
+    var rows = stockRowsForDate(dateKey);
+    if (!rows.length){ alert('No hay niveles guardados para ese día.'); return; }
+    var r2 = function(n){ return Math.round(n * 1000) / 1000; };
+    var data = rows.map(function(r){
+      return {Producto: r.name, 'Categoría': categoryLabel(r.category), Unidad: r.unit === 'kg' ? 'Kilo' : 'Pza', Existencias: r2(r.stock), Costo: r.cost, Valor: r.value};
+    });
+    var total = rows.reduce(function(sum, r){ return sum + Math.max(0, r.value); }, 0);
+    var sd = salesOfDate(dateKey);
+    data.push({});
+    data.push({Producto: 'Costo del inventario', Valor: Math.round(total * 100) / 100});
+    data.push({Producto: 'Ventas del día (' + sd.count + ' tickets)', Valor: Math.round(sd.total * 100) / 100});
+    var ws = XLSX.utils.json_to_sheet(data);
+    ws['!cols'] = [{wch: 32}, {wch: 14}, {wch: 8}, {wch: 12}, {wch: 10}, {wch: 12}];
+    var wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Inventario ' + dateKey);
+    XLSX.writeFile(wb, 'lilo-inventario-' + dateKey + '.xlsx');
+  });
+
   // ================== sincronización entre dispositivos (Supabase) ==================
   // Todo el negocio se guarda como UN solo documento en la nube (tabla lilo_pos_state,
   // renglón "main"). Cada dispositivo sigue guardando y funcionando con su copia local
@@ -5472,6 +5719,15 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   var SYNC_TABLE = 'lilo_pos_state';
   var SYNC_ROW_ID = 'main';
   var SYNC_PENDING_KEY = STORAGE_KEY + '_pending';
+  // MODO DUEÑO: este aparato es el único dueño de los datos. Funciona sin internet y
+  // NUNCA recibe cambios de la nube (así nada se le regresa solo). La primera vez que
+  // abre con internet baja una sola vez lo que había en la nube; después solo sube su
+  // copia como respaldo (y para el catálogo de clientes) cuando hay señal.
+  var OWNER_MODE = true;
+  // APP CERRADA: no se conecta a nada. Solo al activar el aparato baja UNA vez los datos
+  // de la nube (si hay internet); después nunca vuelve a leer ni a escribir en Supabase.
+  var CLOSED_MODE = true;
+  var ACTIVATION_CODE = 'PASTORA';
 
   var sb = null;
   try {
@@ -5485,12 +5741,21 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   var isPushingNow = false;
 
   function setSyncStatus(mode){
+    if (CLOSED_MODE){ updateClosedStatus(); return; }
     // mode: 'connecting' | 'online' | 'offline' | 'syncing' | 'error'
     var wrap = document.getElementById('syncStatus');
     var label = document.getElementById('syncLabel');
     if (!wrap || !label) return;
     wrap.classList.remove('is-online', 'is-offline', 'is-syncing', 'is-error');
     var text = 'Conectando…';
+    if (OWNER_MODE){
+      if (mode === 'online'){ text = 'Respaldado en la nube'; wrap.classList.add('is-online'); }
+      else if (mode === 'offline'){ text = 'Sin internet · todo guardado aquí'; wrap.classList.add('is-online'); }
+      else if (mode === 'syncing'){ text = ownerSince ? 'Respaldando…' : 'Bajando datos de la nube…'; wrap.classList.add('is-syncing'); }
+      else if (mode === 'error'){ text = ownerSince ? 'Respaldo pendiente · todo guardado aquí' : 'No se pudieron bajar los datos'; wrap.classList.add(ownerSince ? 'is-offline' : 'is-error'); }
+      label.textContent = text;
+      return;
+    }
     if (mode === 'online'){ text = 'Al día'; wrap.classList.add('is-online'); }
     else if (mode === 'offline'){ text = 'Sin conexión (guardando aquí)'; wrap.classList.add('is-offline'); }
     else if (mode === 'syncing'){ text = 'Sincronizando…'; wrap.classList.add('is-syncing'); }
@@ -5602,7 +5867,9 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       users: stripDeleted(deleted.users, unionById('id', local.users, remote.users, preferRemote), 'id'),
       nextUserId: Math.max(local.nextUserId || 0, remote.nextUserId || 0),
       categories: stripDeleted(deleted.categories, unionById('key', local.categories, remote.categories, preferRemote), 'key'),
-      deleted: deleted
+      deleted: deleted,
+      stockHistory: (local.stockHistory && local.stockHistory.length) ? local.stockHistory : (remote.stockHistory || []),
+      ownerSince: local.ownerSince || 0
     };
     // Una venta que ya está en el historial (porque otro aparato ya cerró caja) no debe
     // regresar a la caja abierta solo porque un aparato atrasado todavía la tenía.
@@ -5650,6 +5917,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   }
 
   function scheduleSyncPush(){
+    if (CLOSED_MODE) return;
     pendingSync = true;
     try { localStorage.setItem(SYNC_PENDING_KEY, '1'); } catch (err) {}
     if (syncPushTimer) clearTimeout(syncPushTimer);
@@ -5657,7 +5925,9 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   }
 
   function pushStateToSupabase(){
+    if (CLOSED_MODE){ pendingSync = false; return; }
     if (!sb || !navigator.onLine){ setSyncStatus('offline'); return; }
+    if (OWNER_MODE && !ownerSince) return; // primero hay que bajar lo de la nube una vez
     if (isPushingNow) return; // ya hay un envío en curso; el próximo saveState() reprograma solo
     isPushingNow = true;
     setSyncStatus('syncing');
@@ -5677,6 +5947,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   }
 
   function pullAndMergeFromSupabase(){
+    if (CLOSED_MODE) return;
     if (!sb){ setSyncStatus('offline'); return; }
     setSyncStatus('syncing');
     sb.from(SYNC_TABLE).select('data,updated_at').eq('id', SYNC_ROW_ID).maybeSingle().then(function(res){
@@ -5699,7 +5970,131 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     setSyncStatus('online');
   }
 
+  var ownerSeeding = false;
+  var hasOwnData = false; // ¿este aparato ya tenía datos guardados (no solo los de ejemplo)?
+  function ownerSeedFromCloud(){
+    if (!sb || ownerSince || ownerSeeding || !navigator.onLine) return;
+    ownerSeeding = true;
+    setSyncStatus('syncing');
+    sb.from(SYNC_TABLE).select('data,updated_at').eq('id', SYNC_ROW_ID).maybeSingle().then(function(res){
+      ownerSeeding = false;
+      if (!res || res.error){ setSyncStatus('error'); return; }
+      var row = res.data;
+      if (row && row.data){
+        if (hasOwnData){
+          applyIncomingSync(row.data, new Date(row.updated_at).getTime()); // combina lo de aquí con la nube
+        } else {
+          // aparato nuevo: solo trae los productos de ejemplo, así que se toma la nube tal cual
+          applyingRemoteState = true;
+          applyState(row.data);
+          applyingRemoteState = false;
+          autoCloseCajaIfStale();
+        }
+      }
+      ownerSince = Date.now();
+      saveState(); // guarda ya como dueño y sube el respaldo
+      refreshAllViewsAfterSync();
+    }).catch(function(){ ownerSeeding = false; setSyncStatus('offline'); });
+  }
+
+  function initOwnerSync(){
+    try { pendingSync = !!localStorage.getItem(SYNC_PENDING_KEY); } catch (err) { pendingSync = false; }
+    if (ownerSince && !pendingSync) pendingSync = true; // sube una vez al abrir, por si acaso
+    if (!sb){ setSyncStatus('offline'); return; }
+    if (!navigator.onLine) setSyncStatus('offline');
+    else if (!ownerSince) ownerSeedFromCloud();
+    else pushStateToSupabase();
+    window.addEventListener('online', function(){ if (!ownerSince) ownerSeedFromCloud(); else pushStateToSupabase(); });
+    window.addEventListener('offline', function(){ setSyncStatus('offline'); });
+    setInterval(function(){
+      if (!navigator.onLine) return;
+      if (!ownerSince) ownerSeedFromCloud();
+      else if (pendingSync) pushStateToSupabase();
+    }, 20000);
+  }
+
+  function updateClosedStatus(){
+    var label = document.getElementById('syncLabel');
+    var wrap = document.getElementById('syncStatus');
+    if (!label || !wrap) return;
+    wrap.classList.remove('is-online', 'is-offline', 'is-syncing', 'is-error', 'is-backup-old');
+    wrap.classList.add('is-online');
+    var days = lastBackupAt ? Math.floor((Date.now() - lastBackupAt) / 86400000) : -1;
+    var txt;
+    if (days < 0) txt = 'sin respaldo';
+    else if (days === 0) txt = 'respaldo de hoy';
+    else if (days === 1) txt = 'respaldo de ayer';
+    else txt = 'respaldo de hace ' + days + ' días';
+    if (days < 0 || days >= 3) wrap.classList.add('is-backup-old');
+    label.textContent = '🔒 Solo este aparato · ' + txt;
+  }
+
+  var activateOverlay = document.getElementById('activateOverlay');
+  document.body.appendChild(activateOverlay); // fuera del contenedor de la app, que se oculta hasta elegir usuario
+  var fActivateCode = document.getElementById('fActivateCode');
+  var btnActivate = document.getElementById('btnActivate');
+  var activateMsg = document.getElementById('activateMsg');
+  var ADMIN_PASSWORD = '2027';
+  function setAdminPassword(){
+    var admin = null;
+    for (var i = 0; i < USERS.length; i++){ if (USERS[i].id === 'admin'){ admin = USERS[i]; break; } }
+    if (!admin) for (var j = 0; j < USERS.length; j++){ if (USERS[j].type === 'admin'){ admin = USERS[j]; break; } }
+    if (admin) admin.password = ADMIN_PASSWORD;
+  }
+  function finishActivation(){
+    setAdminPassword(); // el perfil Administrador queda con contraseña 2027 en el aparato activado
+    ownerSince = Date.now();
+    saveState();
+    try { localStorage.removeItem(SYNC_PENDING_KEY); } catch (err) {}
+    refreshAllViewsAfterSync();
+    renderUserSelect();
+    activateOverlay.classList.add('hidden');
+    updateClosedStatus();
+  }
+  function useLocalDataAndActivate(reason){
+    var n = CATALOG.length;
+    if (confirm(reason + '\n\nSe usarán los datos que ya tiene este aparato (' + n + ' productos). ¿Activar así?')) finishActivation();
+    else { btnActivate.disabled = false; activateMsg.textContent = ''; }
+  }
+  btnActivate.addEventListener('click', function(){
+    var code = (fActivateCode.value || '').trim().toUpperCase();
+    var err = document.getElementById('activateError');
+    if (code !== ACTIVATION_CODE){ err.classList.remove('hidden'); fActivateCode.select(); return; }
+    err.classList.add('hidden');
+    btnActivate.disabled = true;
+    if (!sb || !navigator.onLine){ useLocalDataAndActivate('No hay internet para bajar los datos más recientes.'); return; }
+    activateMsg.textContent = 'Bajando los datos más recientes…';
+    sb.from(SYNC_TABLE).select('data,updated_at').eq('id', SYNC_ROW_ID).maybeSingle().then(function(res){
+      var row = res && !res.error ? res.data : null;
+      if (!row || !row.data){ useLocalDataAndActivate('No se pudieron bajar los datos de la nube.'); return; }
+      var d = row.data;
+      var nProd = (d.catalog || []).length, nCaja = (d.salesLog || []).length;
+      var when = new Date(row.updated_at).toLocaleString('es-MX');
+      if (!confirm('Datos de la nube (último cambio: ' + when + '):\n' + nProd + ' productos, ' + nCaja + ' ventas en la caja de hoy.\n\nEste aparato se quedará con estos datos y ya no se conectará más. ¿Continuar?')){
+        btnActivate.disabled = false; activateMsg.textContent = ''; return;
+      }
+      applyingRemoteState = true;
+      applyState(d);
+      applyingRemoteState = false;
+      autoCloseCajaIfStale();
+      finishActivation();
+    }).catch(function(){ useLocalDataAndActivate('No se pudieron bajar los datos de la nube.'); });
+  });
+  fActivateCode.addEventListener('keydown', function(e){ if (e.key === 'Enter') btnActivate.click(); });
+
+  function initClosedMode(){
+    pendingSync = false;
+    if (!ownerSince){
+      activateOverlay.classList.remove('hidden');
+      setTimeout(function(){ try { fActivateCode.focus(); } catch (err) {} }, 100);
+    }
+    updateClosedStatus();
+    setInterval(updateClosedStatus, 60 * 60 * 1000);
+  }
+
   function initSupabaseSync(){
+    if (CLOSED_MODE){ initClosedMode(); return; }
+    if (OWNER_MODE){ initOwnerSync(); return; }
     try { pendingSync = !!localStorage.getItem(SYNC_PENDING_KEY); } catch (err) { pendingSync = false; }
     if (!sb){
       setSyncStatus('offline'); // no cargó la librería (sin internet en el primer intento de carga)
@@ -5735,6 +6130,9 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     a.click();
     document.body.removeChild(a);
     setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+    lastBackupAt = Date.now();
+    saveState();
+    updateClosedStatus();
   }
 
   function rerenderEverythingAfterImport(){
@@ -5787,7 +6185,9 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   });
 
   // ---------- init ----------
-  loadState();
+  var loadedLocal = loadState();
+  var localLoadedMs = loadedLocal ? stateUpdatedAt : 0;
+  hasOwnData = !!loadedLocal;
   autoCloseCajaIfStale(); // si la caja se quedó abierta desde un día anterior, se cierra sola antes de mostrar nada
   renderUserSelect();
   ensureCurrentCategoryValid();
@@ -5797,7 +6197,30 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   renderCart();
   updateCashRegisterBtn();
   updateSalesVisibilityIcon();
-  initSupabaseSync();
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (err) {}
+  // la copia de IndexedDB manda si es más nueva que la de localStorage (p. ej. si ese se llenó)
+  idbLoad().then(function(raw){
+    if (raw){
+      try {
+        var st = JSON.parse(raw);
+        if (st) hasOwnData = true;
+        if (st && (st.updatedAtMs || 0) > localLoadedMs){
+          applyingRemoteState = true;
+          applyState(st);
+          applyingRemoteState = false;
+          autoCloseCajaIfStale();
+          refreshAllViewsAfterSync();
+        }
+      } catch (err) { applyingRemoteState = false; }
+    } else if (loadedLocal){
+      idbSave(JSON.stringify(buildStateObject())); // primera vez: copia lo de localStorage a IndexedDB
+    }
+  }).then(function(){
+    initSupabaseSync();
+  });
+  if ('serviceWorker' in navigator){
+    window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
+  }
   scheduleNextMidnightCheck(); // por si el aparato se queda prendido toda la noche
   document.addEventListener('visibilitychange', function(){
     if (!document.hidden) checkAutoCloseCaja(); // por si la pantalla estuvo apagada/en reposo cuando cruzó la medianoche
